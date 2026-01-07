@@ -424,7 +424,7 @@ function setupEventListeners() {
     closeModal('exitModal');
   });
 
-  // Confirm route
+  // Confirm route - fecha o painel automaticamente (servidor vai fechar)
   document.getElementById('confirmRouteBtn').addEventListener('click', () => {
     if (selectedRoute) {
       if (typeof cef !== 'undefined' && cef.trigger) {
@@ -433,6 +433,7 @@ function setupEventListeners() {
       console.log('Iniciando rota:', selectedRoute.nome, selectedRoute.localizacao, 'Tipo:', selectedRoute.tipo);
       closeModal('routeModal');
       selectedRoute = null;
+      // Não precisa fechar aqui, o servidor fecha via FecharPainelFac
     }
   });
 
