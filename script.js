@@ -1,4 +1,17 @@
+// =====================================================
+// CEF Bridge - compatibilidade com SAMPMobileCef
+// =====================================================
+const cefBridge = (typeof Cef !== 'undefined') ? Cef : (typeof cef !== 'undefined' ? cef : null);
+
+// Registrar callbacks do servidor (necessário no client real)
+if (cefBridge && cefBridge.registerEventCallback) {
+  cefBridge.registerEventCallback('setOrgData', 'setOrgData');
+  cefBridge.registerEventCallback('setMembros', 'setMembros');
+}
+
+// =====================================================
 // State
+// =====================================================
 let currentColor = 'yellow';
 let saldo = 0;
 let transacoes = [];
@@ -12,7 +25,9 @@ let orgNome = '';
 let totalMembros = 0;
 let membrosOnline = 0;
 
+// =====================================================
 // DOM Elements
+// =====================================================
 const tabButtons = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
 const membersTable = document.getElementById('membersTable');
@@ -22,7 +37,9 @@ const saldoDisplay = document.getElementById('saldoDisplay');
 const bankBalance = document.getElementById('bankBalance');
 const bankAmount = document.getElementById('bankAmount');
 
+// =====================================================
 // Initialize
+// =====================================================
 document.addEventListener('DOMContentLoaded', () => {
   setTheme(currentColor);
   renderMembers();
@@ -32,7 +49,9 @@ document.addEventListener('DOMContentLoaded', () => {
   updateUIBasedOnCargo();
 });
 
-// CEF Event Handlers
+// =====================================================
+// CEF Event Handlers (chamados pelo servidor)
+// =====================================================
 window.setOrgData = function(jsonData) {
   try {
     const data = JSON.parse(jsonData);
@@ -62,7 +81,20 @@ window.setMembros = function(jsonData) {
   }
 };
 
+// =====================================================
+// Trigger event to server
+// =====================================================
+function triggerServer(eventName, data) {
+  if (cefBridge && cefBridge.trigger) {
+    cefBridge.trigger(eventName, data);
+  } else {
+    console.log('[CEF Mock] trigger:', eventName, data);
+  }
+}
+
+// =====================================================
 // Update UI based on player cargo
+// =====================================================
 function updateUIBasedOnCargo() {
   const hireBtn = document.getElementById('hireBtn');
   const fireBtn = document.getElementById('fireBtn');
@@ -110,7 +142,9 @@ function updateUIBasedOnCargo() {
   }
 }
 
+// =====================================================
 // Theme Management
+// =====================================================
 function setTheme(color) {
   document.body.className = `theme-${color}`;
   currentColor = color;
@@ -121,7 +155,9 @@ function setTheme(color) {
   });
 }
 
+// =====================================================
 // Tab Navigation
+// =====================================================
 function switchTab(tabId) {
   tabButtons.forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tabId);
@@ -132,13 +168,17 @@ function switchTab(tabId) {
   });
 }
 
+// =====================================================
 // Get passaporte from member name (format: #123456 Nick_Name)
+// =====================================================
 function getPassaporteFromNome(nome) {
   const match = nome.match(/#(\d+)/);
   return match ? match[1] : '';
 }
 
+// =====================================================
 // Render Members Table
+// =====================================================
 function renderMembers(filter = '') {
   const filtered = membros.filter(m => 
     m.nome.toLowerCase().includes(filter.toLowerCase())
@@ -170,25 +210,27 @@ function renderMembers(filter = '') {
   }).join('');
 }
 
+// =====================================================
 // Promote member
+// =====================================================
 function promoverMembro(passaporte) {
   if (playerCargo < 3) return;
-  if (typeof cef !== 'undefined' && cef.trigger) {
-    cef.trigger('painelFacPromover', passaporte);
-  }
+  triggerServer('painelFacPromover', passaporte);
   console.log('Promover:', passaporte);
 }
 
+// =====================================================
 // Demote member
+// =====================================================
 function rebaixarMembro(passaporte) {
   if (playerCargo < 3) return;
-  if (typeof cef !== 'undefined' && cef.trigger) {
-    cef.trigger('painelFacRebaixar', passaporte);
-  }
+  triggerServer('painelFacRebaixar', passaporte);
   console.log('Rebaixar:', passaporte);
 }
 
+// =====================================================
 // Render Extrato
+// =====================================================
 function renderExtrato() {
   extratoList.innerHTML = transacoes.map(t => `
     <div class="extrato-item">
@@ -211,7 +253,9 @@ function renderExtrato() {
   `).join('');
 }
 
+// =====================================================
 // Update Balance Displays
+// =====================================================
 function updateBalanceDisplays() {
   const formattedBalance = `R$ ${saldo.toLocaleString('pt-BR')}`;
   saldoDisplay.textContent = formattedBalance;
@@ -220,7 +264,9 @@ function updateBalanceDisplays() {
   document.getElementById('onlineCount').textContent = membrosOnline;
 }
 
+// =====================================================
 // Modal Management
+// =====================================================
 function openModal(modalId) {
   document.getElementById(modalId).classList.add('active');
 }
@@ -235,15 +281,16 @@ function closeAllModals() {
   });
 }
 
+// =====================================================
 // Bank Operations
+// =====================================================
 function deposit() {
   const amount = parseInt(bankAmount.value.replace(/\D/g, ''));
   if (amount > 0) {
     // Enviar para o servidor via CEF
-    if (typeof cef !== 'undefined' && cef.trigger) {
-      cef.trigger('painelFacDepositar', amount.toString());
-    }
+    triggerServer('painelFacDepositar', amount.toString());
     
+    // UI feedback local (servidor irá enviar setOrgData com saldo real)
     saldo += amount;
     transacoes.unshift({
       id: Date.now(),
@@ -264,10 +311,9 @@ function withdraw() {
   const amount = parseInt(bankAmount.value.replace(/\D/g, ''));
   if (amount > 0 && amount <= saldo) {
     // Enviar para o servidor via CEF
-    if (typeof cef !== 'undefined' && cef.trigger) {
-      cef.trigger('painelFacSacar', amount.toString());
-    }
+    triggerServer('painelFacSacar', amount.toString());
     
+    // UI feedback local
     saldo -= amount;
     transacoes.unshift({
       id: Date.now(),
@@ -282,7 +328,9 @@ function withdraw() {
   }
 }
 
+// =====================================================
 // Event Listeners
+// =====================================================
 function setupEventListeners() {
   // Tab navigation
   tabButtons.forEach(btn => {
@@ -333,16 +381,14 @@ function setupEventListeners() {
     openModal('fireModal');
   });
 
-  // Exit button
+  // Exit button (sair da facção)
   document.getElementById('exitBtn').addEventListener('click', () => {
     openModal('exitModal');
   });
 
-  // Close button (X)
+  // Close button (X) - fecha o painel
   document.getElementById('closeBtn').addEventListener('click', () => {
-    if (typeof cef !== 'undefined' && cef.trigger) {
-      cef.trigger('painelFacClose', '');
-    }
+    triggerServer('painelFacClose', '');
     console.log('Fechar painel');
   });
 
@@ -382,9 +428,7 @@ function setupEventListeners() {
     closeModal('settingsModal');
     
     // Enviar para servidor
-    if (typeof cef !== 'undefined' && cef.trigger) {
-      cef.trigger('painelFacConfig', JSON.stringify({ logo: logoUrl, cor: tempColor }));
-    }
+    triggerServer('painelFacConfig', JSON.stringify({ logo: logoUrl, cor: tempColor }));
   });
 
   // Confirm hire
@@ -393,9 +437,7 @@ function setupEventListeners() {
     
     const passport = document.getElementById('hirePassportInput').value.trim();
     if (passport) {
-      if (typeof cef !== 'undefined' && cef.trigger) {
-        cef.trigger('painelFacContratar', passport);
-      }
+      triggerServer('painelFacContratar', passport);
       console.log('Contratar jogador com passaporte:', passport);
       closeModal('hireModal');
     }
@@ -407,33 +449,27 @@ function setupEventListeners() {
     
     const passport = document.getElementById('firePassportInput').value.trim();
     if (passport) {
-      if (typeof cef !== 'undefined' && cef.trigger) {
-        cef.trigger('painelFacDemitir', passport);
-      }
+      triggerServer('painelFacDemitir', passport);
       console.log('Demitir jogador com passaporte:', passport);
       closeModal('fireModal');
     }
   });
 
-  // Confirm exit
+  // Confirm exit (sair da facção)
   document.getElementById('confirmExitBtn').addEventListener('click', () => {
-    if (typeof cef !== 'undefined' && cef.trigger) {
-      cef.trigger('painelFacSair', '');
-    }
+    triggerServer('painelFacSair', '');
     console.log('Saiu da facção');
     closeModal('exitModal');
   });
 
-  // Confirm route - fecha o painel automaticamente (servidor vai fechar)
+  // Confirm route - fecha o painel automaticamente (servidor fecha)
   document.getElementById('confirmRouteBtn').addEventListener('click', () => {
     if (selectedRoute) {
-      if (typeof cef !== 'undefined' && cef.trigger) {
-        cef.trigger('painelFacRota', selectedRoute.tipo);
-      }
+      triggerServer('painelFacRota', selectedRoute.tipo);
       console.log('Iniciando rota:', selectedRoute.nome, selectedRoute.localizacao, 'Tipo:', selectedRoute.tipo);
       closeModal('routeModal');
       selectedRoute = null;
-      // Não precisa fechar aqui, o servidor fecha via FecharPainelFac
+      // Servidor vai fechar via FecharPainelFac
     }
   });
 
